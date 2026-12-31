@@ -1,0 +1,1 @@
+const T=require('./temel.js');console.log(T(`const o=[];for(const yon of [-1,1])for(const taraf of [1,-1])for(const k of [0,.35])for(const b of ['YENI','AKP']){yeniOyun({parti:b,tohum:3,zor:1});S.ref={yon,k,p:b,tur:0,taraf};o.push([yon<0?'parl':'bask',b,taraf,k,(referandumOyu()*100).toFixed(1)].join(' '))}return o.join('\\n')`));

@@ -1,0 +1,6 @@
+.claude/
+astra/
+kaynak/
+test/yama*.py
+test/olaybirlestir.js
+test/olaydenet.js
