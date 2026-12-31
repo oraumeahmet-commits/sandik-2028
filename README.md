@@ -4,7 +4,9 @@ Türkiye 2028 seçimini konu alan, tarayıcıda çalışan Türkçe siyasi strat
 
 ## Nasıl oynanır
 
-Depoyu indir, `oyun/index.html` dosyasını tarayıcıda aç. Kurulum gerekmez. Oyun ilerlemeni tarayıcıda saklar. Yazı tipleri Google Fonts'tan gelir; internet yoksa oyun sistem yazı tipiyle açılır.
+**Tarayıcıda oyna:** https://oraumeahmet-commits.github.io/sandik-2028/
+
+Kendi bilgisayarında oynamak için depoyu indir, `oyun/index.html` dosyasını tarayıcıda aç. Kurulum gerekmez. Oyun ilerlemeni tarayıcıda saklar. Yazı tipleri Google Fonts'tan gelir; internet yoksa oyun sistem yazı tipiyle açılır.
 
 ## Neler var
 
