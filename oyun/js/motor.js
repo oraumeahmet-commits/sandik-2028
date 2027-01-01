@@ -1,5 +1,6 @@
 // Simülasyon motoru. Arayüzden bağımsızdır; node ile de çalışır (test/oyna.js).
-let S = null;
+const enfDirenc = () => Math.min(1, Math.max(.1, (S.eko.enf - 4) / 13)); // enflasyon tek haneye yaklaştıkça düşürmek zorlaşır
+let S = null, SESSIZ = 0; // SESSIZ: tahmin hesabı sırasında rastgelelik ve haber yok
 const GUN = 864e5, tarih = (y, a, g) => Date.UTC(y, a - 1, g) / GUN;
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const tar = d => { const t = new Date(d * GUN); return { y: t.getUTCFullYear(), a: t.getUTCMonth() + 1, g: t.getUTCDate(), h: t.getUTCDay() }; };
@@ -78,7 +79,7 @@ function yeniOyun(o) {
   S.bas0 = kopya(S.oyN);
   gazete('Yarış başladı', `${ben().lider.ad}, ${ben().kisa} teşkilatına seferberlik çağrısı yaptı. Olağan seçim 7 Mayıs 2028’de.`);
   S.gorev = { ad: 'Teşkilatı ayağa kaldır', ne: 'Mayıs’a kadar 81 ilde hazır ol.' };
-  kayitGecmis(); turBasi(); return S;
+  tamamla(); kayitGecmis(); planTur(); turBasi(); return S;
 }
 function kisiUret(par = {}) {
   const k = rnd() < .42 ? 1 : 0, ad = sec(k ? ADLAR.k : ADLAR.e) + ' ' + sec(SOYADLAR);
@@ -130,7 +131,7 @@ function uygula(e, m = '', il = null) {
   if (e.kasa) { S.kay.kasa += e.kasa; yaz('Kasa', e.kasa); }
   if (e.guven || e.guv) { const v = e.guven || e.guv; S.kay.guv = sinir(S.kay.guv + v, 0, 100); yaz('Güvenilirlik', v); }
   if (e.hizip || e.hiz) { const h = e.hizip || e.hiz; for (const k in h) if (k in S.hiz) { S.hiz[k] = sinir(S.hiz[k] + h[k], 0, 100); yaz(HIZIPLER[k].ad, h[k]); } }
-  if (e.enf) { S.eko.sok += e.enf; yaz('Enflasyon', e.enf, -1); }
+  if (e.enf) { const v = e.enf * (e.enf < 0 ? enfDirenc() : 1); S.eko.sok += v; yaz('Enflasyon', yuv(v, 1), -1); }
   if (e.butce) { S.eko.butce += e.butce * .8; S.huk.kalici = (S.huk.kalici || 0) + e.butce * .5; yaz('Bütçe açığı', e.butce, -1); }
   if (e.buyume) { S.eko.buy += e.buyume; yaz('Büyüme', e.buyume); }
   if (e.iss) { S.eko.iss = sinir(S.eko.iss + e.iss, 3, 25); yaz('İşsizlik', e.iss, -1); }
@@ -143,6 +144,12 @@ function uygula(e, m = '', il = null) {
   if (e.hiz6 && il != null) { S.il[il].hz[e.hiz6[0]] = sinir(S.il[il].hz[e.hiz6[0]] + e.hiz6[1], 0, 100); yaz(HIZMET[e.hiz6[0]], e.hiz6[1]); }
   if (e.ilmem && il != null) { S.il[il].mem = sinir(S.il[il].mem + e.ilmem, 2, 98); yaz(ILLER[il].ad + ' memnuniyeti', e.ilmem); }
   if (e.but && il != null) { S.il[il].but = sinir(S.il[il].but + e.but, 0, 100); yaz('Belediye bütçesi', e.but); }
+  if (e.rez) { S.eko.rez = sinir(S.eko.rez + e.rez, 18, 420); yaz('Rezerv, milyar $', e.rez); }
+  if (e.kurd) { S.eko.kur *= 1 + e.kurd / 100; yaz('Dolar, yüzde', e.kurd, -1); }
+  if (e.piy) { S.eko.piy = sinir(S.eko.piy + e.piy, 2, 98); yaz('Piyasa güveni', e.piy); }
+  if (e.evl) { S.nf.d.evl += e.evl; yaz('Evlilik, bin çift', e.evl); }
+  if (e.dog) { S.nf.d.dog += e.dog; o.push({ ad: 'Doğurganlık hedefi', v: isr(e.dog, 2), iyi: e.dog > 0 }); }
+  if (e.goc) { S.nf.d.goc += e.goc; yaz('Genç göçü, bin kişi', -e.goc, -1); }
   if (e.sonra) S.kuyruk.push({ tur: S.tur + (e.sonra.tur || 3), olay: e.sonra.id });
   return o;
 }
@@ -236,7 +243,7 @@ function cbGoreve() {
   S.huk.ort = [...new Set([...(ayni && S.ben !== a.p ? S.huk.ort.filter(p => p !== S.ben || S.P[S.ben].itt === S.P[a.p].itt) : []), ...a.dst])].filter(p => p !== a.p && S.P[p]?.mv > 0);
   if (!ayni) { for (const k in S.g) S.g[k].mem = sinir(S.g[k].mem + 8, 5, 90); hesapla(); S.huk.ref = ulusalMem() - 2; }
   if (S.ben === a.p) { basarim('b_kosk'); if (!R.tur2) basarim('b_ilk'); S.sayac.seri++; if (S.sayac.seri >= 2) basarim('b_iki'); } else S.sayac.seri = 0;
-  S.protokol = []; S.huk.guven = 70; donemBasla();
+  S.protokol = []; S.huk.guven = 70; donemBasla(); if (S.ben === a.p && hukMv() < 301) (S.sirada ||= []).push({ ozel: 'azinlik' });
 }
 function donemBasla() {
   S.faz = 'donem'; const t = tar(S.t);
@@ -300,16 +307,16 @@ function yerelUygula() {
 
 // ---------- EKONOMİ ----------
 function ekonomi(dt) { // dt: ay
-  const e = S.eko, h = S.huk, reel = e.faiz - e.enf, bk = k => { const b = h.bak[k]; return b ? (b.yet - 55) / 100 : -.05; };
-  const top = Object.values(h.but).reduce((a, b) => a + b, 0), hed = 3.0 + top * .42 - h.ver * .5 + (h.kalici || 0) + Math.max(0, e.borc - 40) * .03;
+  const e = S.eko, h = S.huk, reel = e.faiz - e.enf, bk = k => { const b = h.bak[k]; return b ? (b.yet - 55) / 100 : -.05; }, gz = () => SESSIZ ? 0 : gauss();
+  const top = Object.values(h.but).reduce((a, b) => a + b, 0), hed = 3.0 + top * .42 - h.ver * .5 + (h.kalici || 0) + Math.max(0, e.borc - 40) * .03 + Math.max(0, S.nf.yas - 11.6) * .09 + megaAktif().reduce((a, x) => a + MEGA[x.id].b, 0) * (iktidarda() ? 1 : .4);
   h.kalici = (h.kalici || 0) * (1 - .014 * dt);
   e.butce += (hed - e.butce) * .12 * dt; e.borc += (e.butce - 1.9 - e.buy * .12) * dt / 12;
-  const talep = (e.butce - 3) * .45 + (e.buy - 3.2) * .3;
-  e.enf += dt * (-.055 * reel - .018 * (e.enf - 9) + talep * .55 - bk('hazine') * .7 + gauss() * .35) + e.sok; e.sok = 0; e.enf = sinir(e.enf, 2.5, 130);
+  const talep = Math.min(e.butce - 3, 3.2) * .45 + (e.buy - 3.2) * .3 + e.krd * .5;
+  const it = -.055 * reel - .018 * (e.enf - 9) + talep * .55 - bk('hazine') * .7; e.enf += dt * (it * (it < 0 ? enfDirenc() : 1) + gz() * .35) + e.sok; e.sok = 0; e.enf = sinir(e.enf, 2.5, 130);
   const fh = Math.max(4, e.enf + FAIZ_POL[h.fp].r); e.faiz += sinir(fh - e.faiz, -1.4 * dt, 2 * dt);
-  const bh = 4.3 - .17 * reel + (e.butce - 3) * .3 + h.but.altyapi * .35 + bk('sanayi') * 1.4 - Math.max(0, e.enf - 25) * .03 - (hukMv() < 301 ? .3 : 0) + (S.gos.adalet - 35) * .02; e.buy += (sinir(bh, -5, 8) - e.buy) * .1 * dt + gauss() * .12 * dt;
-  e.iss += ((9.8 - (e.buy - 3) * .9 - bk('calisma') * 1.2) - e.iss) * .07 * dt + gauss() * .06 * dt; e.iss = sinir(e.iss, 3.5, 24);
-  e.kur *= 1 + dt / 12 * sinir(e.enf * .85 - reel * .8, -5, 90) / 100; e.ucret *= 1 - .055 * dt;
+  const bh = 4.3 - .17 * reel + (e.butce - 3) * .3 + h.but.altyapi * .35 + bk('sanayi') * 1.4 - Math.max(0, e.enf - 25) * .03 - (hukMv() < 301 ? .3 : 0) + (S.gos.adalet - 35) * .02 + e.krd * .7 - nufusYuku(); e.buy += (sinir(bh, -5, 8) - e.buy) * .1 * dt + gz() * .12 * dt;
+  e.iss += ((9.8 - (e.buy - 3) * .9 - bk('calisma') * 1.2) - e.iss) * .07 * dt + gz() * .06 * dt; e.iss = sinir(e.iss, 3.5, 24);
+  kurTur(dt, reel); e.ucret *= 1 - .055 * dt;
   const G = S.gos, x = h.gosEk || {}, hd = {
     alim: 56 - (e.enf - 10) * .95 + (e.buy - 3) * 2 + h.but.sosyal * 5 - h.ver * 3 + e.ucret + (x.alim || 0), is: 74 - (e.iss - 5) * 4.6, saglik: 46 + h.but.saglik * 9 + bk('saglik') * 24 + (x.saglik || 0), egitim: 43 + h.but.egitim * 9 + bk('egitim') * 24 + (x.egitim || 0),
     guvenlik: 56 + h.but.guvenlik * 7 + bk('icisleri') * 16 + bk('savunma') * 8 + (x.guvenlik || 0), adalet: 34 + h.but.yargi * 6 + bk('adalet') * 24 + (x.adalet || 0), konut: 31 + h.but.konut * 8 + bk('sehircilik') * 20 + (x.konut || 0),
@@ -350,7 +357,7 @@ function yasaDestek(y, ek = {}) { // partilerin tahmini evet oranı
     let s = uy * (.35 + Math.abs(y.ide[1]) / 14) * 5 + (S.P[p].ilis || 0) * .34;
     if (yonetimde() && (S.huk.ort.includes(p) || S.huk.bas === p)) s += 34 + (S.huk.guven - 50) * .5; else if (yonetimde()) s -= 19; else if (p === S.huk.bas || S.huk.ort.includes(p)) s -= 40;
     if (y.anayasa && y.id === 'y_parlamenter') for (const m of S.madde || []) s += (MADDELER.find(x => x.id === m).p[p] || 0) * 2.6;
-    s += (ek[p] || 0) - yrg * 2.5; r[p] = sinir(1 / (1 + Math.exp(-(s - 4) / 9)), .01, .985);
+    if (S.P[p].dsk > S.t) s += 20; s += (ek[p] || 0) - yrg * 2.5; r[p] = sinir(1 / (1 + Math.exp(-(s - 4) / 9)), .01, .985);
   }
   return r;
 }
@@ -378,8 +385,9 @@ function kurultayHazirla(neden) {
   if (en[0]) rak.push({ ad: en[0][1].bsk.ad, k: en[0][1].bsk.k, un: ILLER[en[0][0]].ad + ' belediye başkanı', guc: 26 + (en[0][1].mem - 45) * .7, sev: { belediye: 16, reform: 5 } });
   const kd = S.kadro.slice().sort((a, b) => (b.hir - b.sad) - (a.hir - a.sad)); rak.push({ ad: kd[0].ad, k: kd[0].k, un: 'Genel başkan yardımcısı', guc: 20 + kd[0].iti * .22, sev: { [kd[0].hz]: 18, teskilat: 6 } });
   if (h < 48 || neden === 'olagan') { const x = kisiUret({ iti: 70 }); rak.push({ ad: x.ad, k: x.k, un: 'Eski il başkanı', guc: 24, sev: { gelenek: 12, genclik: -3 } }); }
+  const R0 = S.ic.R.map((r, j) => ({ ad: r.ad, k: r.k, un: r.un, guc: r.guc, ic: j })).filter(r => !(S.ic.R[r.ic].cek > S.tur)); if (neden === 'secim') rak.length = 0; else if (R0.length) rak.length = Math.min(rak.length, 1); rak.unshift(...R0);
   const A = [{ ad: ben().lider.ad, ben: 1, un: 'Genel başkan', guc: 34 + (S.kay.guv - 50) * .3 + (S.oyN[S.ben] - (S.ulusalTaban?.[S.ben] || S.oyN[S.ben])) * 2 + (iktidarda() ? 14 : 0) + (S.kay.ss - 40) * .08 }, ...rak];
-  const kul = new Set(A.map(a => a.ad)), tk = () => { let x; do x = kisiUret(); while (kul.has(x.ad)); kul.add(x.ad); return x; }; S.K = { neden, tur: 1, tm: 5, A, hak: 3, soz: 0, yer: 10, verilen: [], gec: [], blok: BLOKLAR.map(([ad, hz, n], i) => { const b = { ad, hz, n, i, bas: tk(), tal: sec(TALEPLER).id, gor: 0, d: {} }; A.forEach((a, k) => b.d[k] = a.guc + gauss() * 11 + (a.ben ? (S.hiz[hz] - 50) * .75 : a.sev?.[hz] || 0)); return b; }) };
+  const kul = new Set(A.map(a => a.ad)), tk = () => { let x; do x = kisiUret(); while (kul.has(x.ad)); kul.add(x.ad); return x; }; S.K = { neden, donus: S.faz, tur: 1, tm: neden === 'secim' ? 4 : 5, A, hak: 3, soz: icSoz(), yer: 10, verilen: [], gec: [], blok: BLOKLAR.map(([ad, hz, n], i) => { const c = S.ic.bl[i], q = icD(i), b = { ad, hz, n, i, bas: c.bas, tal: c.tal, gor: c.gor, soz: c.soz, d: {} }, mom = (S.oyN[S.ben] - (S.ulusalTaban?.[S.ben] || S.oyN[S.ben])) * 1.5; A.forEach((a, k) => b.d[k] = a.ben ? q[0] + sinir(mom, -9, 9) + gauss() * 3 : a.ic != null ? q[a.ic + 1] + gauss() * 3 : a.guc - 6 + gauss() * 8 + (a.sev?.[hz] || 0)); return b; }) };
   S.faz = 'kurultay'; return S.K;
 }
 function blokPay(b, akt) { const x = akt.map(k => Math.exp(b.d[k] / 9)), t = x.reduce((a, c) => a + c, 0); return Object.fromEntries(akt.map((k, j) => [k, x[j] / t])); }
@@ -405,9 +413,9 @@ function kurultayBitir() {
   const K = S.K, kaz = K.kaz === 0; if (kaz) {
     if (K.A.length > 1) basarim('b_kurultay'); const fazla = Math.max(0, K.soz - K.yer); uygula({ ss: 18, guv: 3 - fazla * 2 });
     for (const b of K.blok) if (b.soz) S.hiz[b.hz] = sinir(S.hiz[b.hz] + (fazla ? 3 - fazla * 2 : 5), 0, 100); S.kurultayT = S.t + 800; oyEkle(S.ben, .8, 'Kurultaydan güçlü çıkış'); gazete('Delege “devam” dedi', `${ben().lider.ad} yeniden genel başkan.${fazla ? ' Listeye giremeyenler kulislerde homurdanıyor.' : ''}`, 'buyuk');
-    K.son = 'kazandi';
+    K.son = 'kazandi'; delete ben().emanet;
   } else { K.son = 'kaybetti'; gazete('Genel başkan değişti', `${K.A[K.kaz].ad}, ${ben().kisa} genel başkanlığına seçildi.`, 'buyuk'); }
-  S.faz = 'donem'; return kaz;
+  kurultaySonu(kaz); S.faz = K.donus || 'donem'; return kaz;
 }
 function kayipSonrasi(yol) {
   const K = S.K, yeni = K.A[K.kaz], eskiAd = ben().lider;
@@ -421,6 +429,7 @@ function kayipSonrasi(yol) {
     ben().emanet = { ad: yeni.ad, k: yeni.k }; for (const k in S.hiz) S.hiz[k] = sinir(S.hiz[k] + 10, 0, 100); S.kay.ss = 25; S.kay.guv = sinir(S.kay.guv + 6, 0, 100); oyEkle(S.ben, -1.5); S.kurultayT = S.t + 330;
     gazete('“Bu yol bitmedi”', `${eskiAd.ad} partide kaldı ve imza toplamaya başladı. Hizip lideri olarak gündemi belirlemeyi sürdürüyor.`);
   }
+  if (yol === 'parti') { delete S.ic; partiKur(); for (const b of S.ic.bl) b.bag += 10; } else S.ic.R[0] = { ...icYeni(0), ad: yeni.ad, k: yeni.k, un: 'Genel başkan', guc: 33 };
   basarim('b_devrildi'); delete S.K; hesapla(); if (yol === 'parti') { S.taban = S.oyN[S.ben]; for (const o of [S.bas0, S.ulusalTaban]) if (o) for (const p of S.sira) o[p] = S.oyN[p]; }
 }
 
@@ -464,20 +473,21 @@ function turBitir() {
   const ol = []; S.kuyruk = S.kuyruk.filter(k => { if (k.tur > S.tur) return true; if (k.e) { if (yonetimde() || k.sess) uygula(k.e, k.ad || ''); else uygula({ ...k.e, g: undefined, oy: undefined }); if (k.ad) gazete('Etkisi görülüyor', `${k.ad}: sonuçlar sahaya yansıdı.`); } if (k.olay || k.proje || k.ozel) ol.push(k); return false; });
   S.sirada = (S.sirada || []).concat(ol);
   S.taban ??= S.oyN[S.ben]; S.taban += (S.oyN[S.ben] - S.taban) * .018 * dt; if (S.oyN[S.ben] > S.taban) S.P[S.ben].ul -= (S.oyN[S.ben] - S.taban) * .0011 * S.zor * dt;
-  aiHukumetTur(dt); ekonomi(dt); for (const k in S.g) { const h = grupHedef(k), f = h - S.g[k].mem; S.g[k].mem += f * (f < 0 ? .2 : .12) * Math.min(1, dt); S.g[k].sem *= 1 - .045 * Math.min(1, dt * 1.6); }
-  belediyeler(dt); hizipTur(dt); protokolTur(); rakipTur(dt); vaatTur(); geziTur(); merkezTur(dt); barajNe();
+  aiHukumetTur(dt); ekonomi(dt); nufusTur(dt); for (const k in S.g) { const h = grupHedef(k), f = h - S.g[k].mem; S.g[k].mem += f * (f < 0 ? .2 : .12) * Math.min(1, dt); S.g[k].sem *= 1 - .045 * Math.min(1, dt * 1.6); }
+  belediyeler(dt); hizipTur(dt); protokolTur(); rakipTur(dt); vaatTur(); geziTur(); merkezTur(dt); barajNe(); mutTur(); megaTur(dt); krizTur();
   for (const il of S.il) { il.org = Math.max(0, il.org - 1.1 * dt); for (const p in il.ek) il.ek[p] *= 1 - .03 * dt; }
-  S.kay.kasa += Math.round(dt * (4 + ben().mv * .035 + S.oyN[S.ben] * .22)); S.kay.ss = sinir(S.kay.ss + dt * (3 + (ort(Object.values(S.hiz)) - 45) * .08 + (yonetimde() ? 1 : 0)), 0, 120); if (S.kay.kasa < 0) { S.kay.ss = Math.max(0, S.kay.ss - 4); S.hiz.teskilat = Math.max(0, S.hiz.teskilat - 3); }
+  S.kay.kasa += Math.round(dt * (4 + ben().mv * .035 + S.oyN[S.ben] * .22)); S.kay.ss = sinir(S.kay.ss + dt * (3 + (ort(Object.values(S.hiz)) - 45) * .08 + (iktidarda() ? 3 : yonetimde() ? 1.5 : 0)), 0, 120); if (S.kay.kasa < 0) { S.kay.ss = Math.max(0, S.kay.ss - 4); S.hiz.teskilat = Math.max(0, S.hiz.teskilat - 3); }
   if (!iktidarda() && S.golge) { const L = Object.values(S.golge); if (L.length) { const v = (ort(L.map(k => k.yet)) - 48) / 100 * L.length / 12 * dt; oyEkle(S.ben, v * .35, 'Gölge kabine'); S.kay.guv = sinir(S.kay.guv + v * .8, 0, 90); } }
   if (yonetimde()) S.kay.guv += (50 - S.kay.guv) * .01 * dt; hesapla(); const mm = ulusalMem(); if (Math.abs(mm - om) > .15) nd.push({ m: iktidarda() ? 'Halkın hükümete bakışı' : ortakta() ? 'Hükümet ortaklığının havası' : 'Hükümetin puan kaybı/kazancı', d: yuv((mm - om) * (iktidarda() ? .5 : ortakta() ? .28 : -.12), 2) });
   const d = S.oyN[S.ben] - once[S.ben], bilinen = nd.reduce((a, b) => a + b.d, 0); const R = { once, d: yuv(d, 2), neden: nd.filter(x => Math.abs(x.d) >= .02).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 7), mem: mm, dm: yuv(mm - om, 1) }; if (Math.abs(d - bilinen) > .12) R.neden.push({ m: 'Rakiplerin hamleleri ve gündem', d: yuv(d - bilinen, 2) });
   S.neden = []; S.rapor = R; kayitGecmis();
   if (S.eko.enf < 10) basarim('b_enf'); if (yonetimde() && mm > 65) basarim('b_mem'); if (S.t > tarih(2037, 10, 1)) basarim('b_yil');
-  fazKontrol(); rakipHamle(); if (['hazirlik', 'kampanya', 'donem', 'yerel'].includes(S.faz)) turBasi(); return R;
+  planTur(); fazKontrol(); nufusTurOlay(); ortakTur(dt); icTur(dt); rakipHamle(); if (['hazirlik', 'kampanya', 'donem', 'yerel'].includes(S.faz)) turBasi(); return R;
 }
-function kayitGecmis() { S.gecmis.push({ t: S.t, oy: Object.fromEntries(S.sira.map(p => [p, yuv(S.oyN[p], 1)])), mem: yuv(ulusalMem(), 1), enf: yuv(S.eko.enf), iss: yuv(S.eko.iss), buy: yuv(S.eko.buy), faiz: yuv(S.eko.faiz), guv: yuv(S.kay.guv, 0) }); if (S.gecmis.length > 260) S.gecmis.shift(); }
+function kayitGecmis() { S.gecmis.push({ t: S.t, oy: Object.fromEntries(S.sira.map(p => [p, yuv(S.oyN[p], 1)])), mem: yuv(ulusalMem(), 1), enf: yuv(S.eko.enf), iss: yuv(S.eko.iss), buy: yuv(S.eko.buy), faiz: yuv(S.eko.faiz), guv: yuv(S.kay.guv, 0), kur: yuv(S.eko.kur), rez: yuv(S.eko.rez, 0), evl: yuv(S.nf.evl), dog: yuv(S.nf.dog, 3), nuf: yuv(S.nf.nuf, 3), goc: yuv(S.nf.goc), yas: yuv(S.nf.yas, 2) }); if (S.gecmis.length > 260) S.gecmis.shift(); }
 function fazKontrol() {
   if (S.faz === 'hazirlik' && S.t >= tarih(2027, 12, 27)) { S.faz = 'kampanya'; gazete('Kampanya resmen başladı', 'Partiler sahaya indi. Turlar artık birer hafta.', 'buyuk'); }
+  if (S.faz === 'hazirlik' && !S.sayac.genel && !S.ilkKur && S.t >= tarih(2027, 12, 12)) { S.ilkKur = 1; kurultayHazirla('secim'); gazete('Seçim kurultayı toplandı', `${ben().kisa} delegeleri, partiyi sandığa kimin götüreceğini seçiyor.`, 'buyuk'); return; }
   // Oyunun büyük sürprizi: seçim iki hafta öne alınır ve Erdoğan'ın adaylığı açılır
   if (S.faz === 'kampanya' && S.sayac.genel === 0 && !S.oneAlindi && !S.oneDenendi && S.t >= tarih(2028, 3, 27)) { S.oneDenendi = 1; (S.sirada ||= []).unshift({ ozel: 'baskin' }); }
   if (S.faz === 'kampanya' && S.t + 7 > S.secimT) { S.t = S.secimT; S.faz = 'secim'; return; }
@@ -485,7 +495,7 @@ function fazKontrol() {
     if (S.t >= S.secimT - 115) { S.faz = 'kampanya'; S.t = Math.max(S.t, S.secimT - 112); adaySifirla(); gazete('Yeniden sandık', `Genel seçim ${tarYaz(S.secimT)} günü. Ülke seçim havasına girdi.`, 'buyuk'); return; }
     if (S.t >= S.yerelT - 86 && S.t < S.yerelT) { S.faz = 'yerel'; S.t = S.yerelT - 84; yerelHazirla(); gazete('Belediye yarışı başladı', `81 ilin başkanı ${tarYaz(S.yerelT)} günü seçilecek.`, 'buyuk'); return; }
     if (S.kurultayT && S.t >= S.kurultayT && S.t < S.yerelT - 120 | S.t > S.yerelT + 10 && S.kurultayT && S.t >= S.kurultayT && S.secimT - S.t > 200) { S.kurultayT = null; kurultayHazirla('olagan'); return; }
-    if (S.kurultayT && ort(Object.values(S.hiz)) < 34 && S.secimT - S.t > 200) { S.kurultayT = null; kurultayHazirla('olaganustu'); return; }
+    if (S.ic.cagri && S.kurultayT && S.t >= S.kurultayT || ((S.kurultayT && ort(Object.values(S.hiz)) < 34 || S.ic.imza >= IMZA) && S.secimT - S.t > 200)) { S.kurultayT = null; kurultayHazirla('olaganustu'); return; }
     if (S.huk.sis === 'parlamenter' && hukMv() < 301 && S.huk.kriz !== 1) { S.huk.kriz = 1; (S.sirada ||= []).unshift({ ozel: 'dustu' }); }
   }
   if (S.faz === 'yerel' && S.t + 14 > S.yerelT) { S.t = S.yerelT; S.faz = 'yerelgece'; }
@@ -518,7 +528,7 @@ function aiHukumetTur(dt) { // oyuncu yönetmiyorsa hükümetin kararları
 // ---------- OLAYLAR ----------
 const OLAYLAR = [];
 function olayFaz() { return S.faz === 'hazirlik' || S.faz === 'kampanya' ? 'kampanya' : S.faz === 'yerel' ? 'yerel' : iktidarda() || ortakta() ? 'iktidar' : 'muhalefet'; }
-function kosulTut(k = {}) { const m = ulusalMem(); return (k.enfMin == null || S.eko.enf >= k.enfMin) && (k.enfMax == null || S.eko.enf <= k.enfMax) && (k.issMin == null || S.eko.iss >= k.issMin) && (k.memMin == null || m >= k.memMin) && (k.memMax == null || m <= k.memMax) && (k.ssMin == null || S.kay.ss >= k.ssMin) && (k.guvenMax == null || S.kay.guv <= k.guvenMax) && (!k.koalisyon || (yonetimde() && S.huk.ort.length > 0)) && (!k.sistem || S.huk.sis === k.sistem) && (!k.enAzTur || S.tur >= k.enAzTur); }
+function kosulTut(k = {}) { const m = ulusalMem(); return (k.enfMin == null || S.eko.enf >= k.enfMin) && (k.enfMax == null || S.eko.enf <= k.enfMax) && (k.issMin == null || S.eko.iss >= k.issMin) && (k.memMin == null || m >= k.memMin) && (k.memMax == null || m <= k.memMax) && (k.ssMin == null || S.kay.ss >= k.ssMin) && (k.guvenMax == null || S.kay.guv <= k.guvenMax) && (!k.koalisyon || (yonetimde() && S.huk.ort.length > 0)) && (!k.ortAlt || (iktidarda() && S.huk.ort.some(p => S.oyN[p] < S.huk.baraj))) && (!k.sistem || S.huk.sis === k.sistem) && (!k.enAzTur || S.tur >= k.enAzTur); }
 function olaySec() {
   S.olay = []; const q = S.sirada || []; S.sirada = [];
   for (const k of q) { if (S.olay.length >= 2 && !k.ozel) { S.sirada.push(k); continue; } const o = k.ozel ? ozelOlay(k) : k.proje ? projeOlay(k.proje) : OLAYLAR.find(x => x.id === k.olay); if (o) S.olay.push(k.ozel || k.proje ? o : { id: o.id }); }
@@ -542,6 +552,7 @@ function ozelOlay(k) {
     case 'kopus': return { kat: 'meclis', bas: 'Ortağın masadan kalkıyor', metin: `${S.huk.ort.map(p => pt(p).kisa).join(', ')} yönetimi “protokol kâğıtta kaldı” dedi. Bakanlarını çekmeye hazırlanıyor.`, sec: [{ t: 'Yeni protokol ve bir bakanlık öner', s: 'Kapı aralandı.', e: { ss: -18, ortak: 34, hizip: { gelenek: -6, teskilat: -4 } } }, { t: 'Gitsinler, tek başımıza yürürüz', s: 'Ortaklık bitti.', e: { hizip: { gelenek: 5, teskilat: 3 }, oy: .3 }, yap: 'ortakgit' }] };
     case 'dustu': return { kat: 'meclis', bas: 'Hükümet çoğunluğunu yitirdi', metin: `Güvensizlik önergesi için yeter sayı var. ${iktidarda() ? 'Koltuğun ince bir ipte.' : 'Ankara yeni aritmetiği konuşuyor.'}`, sec: [{ t: 'Yeni hükümet görüşmeleri başlasın', s: 'Liderler turu yeniden başladı.', yap: 'yenihuk' }, { t: 'Çözüm sandık', s: 'Meclis seçim kararı aldı.', yap: 'erken' }] };
   }
+  return ulkeOlay(k) || yarisOlay(k);
 }
 const bolu = (g, k) => Object.fromEntries(Object.entries(g || {}).map(([a, b]) => [a, Math.round(b * k)]).filter(x => x[1]));
 function projeOlay([i, id, as]) {
@@ -559,6 +570,9 @@ function olayCevap(o, k) {
 }
 function yap(y) {
   if (y === 'one') { S.oneAlindi = 1; S.secimT = tarih(2028, 4, 23); if (S.ben !== 'AKP') S.P.AKP.aday = kopya(ADAYLAR.AKP[0]); oyEkle('AKP', 1.6); gazete('Seçim 23 Nisan’a alındı', 'Meclis kararıyla takvim iki hafta kısaldı. Recep Tayyip Erdoğan’ın adaylığının önü açıldı.', 'buyuk'); }
+  else if (y.startsWith('u:')) ulkeYap(y.slice(2));
+  else if (y.startsWith('ic:')) return icCevap(y.slice(3));
+  else if (y.startsWith('ok:')) return ortakCevap(y.slice(3));
   else if (y.startsWith('rk:')) return rakipCevap(y.slice(3));
   else if (y.startsWith('ucret')) S.eko.ucret = +y.slice(5);
   else if (y.startsWith('aiy:')) { const Y = YASALAR.find(x => x.id === y.slice(4)); yasaGecti(Y, false); gazete('Yasa Resmî Gazete’de', Y.ad + '. ' + Y.ack); }
@@ -583,7 +597,8 @@ function vaatVer(id) { const v = VAATLER.find(x => x.id === id); if (S.vaat.some
 function bagis() { if (!harca(1)) return 0; const y = S.tur - (S.uyari.bagis ?? -9) < 3 ? .55 : 1; S.uyari.bagis = S.tur; const x = Math.round(y * (14 + S.oyN[S.ben] * .9 + rnd() * 12 + (S.kay.guv - 50) * .2)); S.kay.kasa += x; return x; }
 function hizipGorus(k) { if (!harca(1, 0, 6)) return null; const d = tam(7, 12); S.hiz[k] = Math.min(100, S.hiz[k] + d); const kr = { teskilat: 'reform', reform: 'gelenek', gelenek: 'genclik', genclik: 'gelenek', belediye: 'teskilat' }[k]; S.hiz[kr] = Math.max(0, S.hiz[kr] - 3); return { d, kr }; }
 function partiGorus(p) { if (!harca(1, 0, 5)) return null; const u = uzak(S.P[p].ide, ben().ide), d = Math.round(sinir(16 - u * 5 + ara(-4, 5), 1, 18)); S.P[p].ilis = sinir(S.P[p].ilis + d, -100, 100); return d; }
-function ittifakTeklif(p) { const B = ben(), esik = 34 + (S.oyN[p] >= S.huk.baraj ? 14 : -8) + (S.P[p].itt ? 30 : 0); if (!harca(1, 0, 10)) return null; if (S.P[p].ilis + ara(-8, 8) >= esik) { const ad = B.itt || B.kisa + ' ittifakı'; B.itt = ad; S.P[p].itt = ad; if (S.P[p].aday && !S.P[p].aday.destek && rnd() < .5) S.P[p].aday = { destek: S.ben }; else if (!S.P[p].aday && S.oyN[p] < S.oyN[S.ben]) S.P[p].aday = { destek: S.ben }; oyEkle(S.ben, .5, 'İttifak: ' + S.P[p].kisa); const u = uzak(S.P[p].ide, B.ide); if (u > 1.4) uygula({ hiz: { gelenek: -8 }, g: S.P[p].ide[1] < -5 ? { milliyetci: -4, kurt: 4 } : S.P[p].ide[1] > 7 ? { milliyetci: 3, kurt: -4 } : {} }, 'İttifak tartışması'); hesapla(); return true; } S.P[p].ilis -= 3; return false; }
+function ittifakTeklif(p) { const B = ben(), esik = 34 + (S.oyN[p] >= S.huk.baraj ? 14 : -8) + (S.P[p].itt ? 30 : 0); if (!harca(1, 0, 10)) return null; if (S.P[p].ilis + ara(-8, 8) >= esik) { ittifakKur(p); return true; } S.P[p].ilis -= 3; return false; }
+function ittifakKur(p) { const B = ben(); const ad = B.itt || B.kisa + ' ittifakı'; B.itt = ad; S.P[p].itt = ad; if (S.P[p].aday && !S.P[p].aday.destek && rnd() < .5) S.P[p].aday = { destek: S.ben }; else if (!S.P[p].aday && S.oyN[p] < S.oyN[S.ben]) S.P[p].aday = { destek: S.ben }; oyEkle(S.ben, .5, 'İttifak: ' + S.P[p].kisa); const u = uzak(S.P[p].ide, B.ide); if (u > 1.4) uygula({ hiz: { gelenek: -8 }, g: S.P[p].ide[1] < -5 ? { milliyetci: -4, kurt: 4 } : S.P[p].ide[1] > 7 ? { milliyetci: 3, kurt: -4 } : {} }, 'İttifak tartışması'); hesapla(); }
 function muhalefetHamle(tip) {
   const M = { arastirma: [1, 0, 5], gensoru: [2, 0, 15], alternatif: [1, 8, 4], meydan: [1, 14, 4], erken: [2, 10, 16] }[tip]; if (!harca(...M)) return null; const zay = sinir((48 - ulusalMem()) / 20, -.6, 1.4), y = S.uyari['mh' + tip] > S.tur - 5 ? .35 : 1; S.uyari['mh' + tip] = S.tur;
   if (tip === 'arastirma') { const d = (.25 + zay * .3) * y; oyEkle(S.ben, d, 'Meclis araştırması'); oyEkle(S.huk.bas, -d * .7); S.kay.guv = sinir(S.kay.guv + 1, 0, 100); return { d, m: d > .3 ? 'Araştırma önergesi reddedildi ama gündem oldu.' : 'Önerge gündemde yer bulamadı.' }; }

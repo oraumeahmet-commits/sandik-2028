@@ -15,7 +15,7 @@ BASARIM.push({ id: 'b_merkez', ad: 'Güçlü karargâh', ne: 'Genel merkezin bü
 // ---------- RAKİP HAMLESİ ----------
 const ucIl = L => L.map((i, n) => n === L.length - 1 ? ek(ILLER[i].ad, 'de') : ILLER[i].ad).join(', ').replace(/, ([^,]*)$/, ' ve $1');
 function rakipKim() {
-  const b = ben(), L = S.sira.filter(p => p !== S.ben && p !== 'DIGER' && S.oyN[p] >= 4 && !(b.itt && S.P[p].itt === b.itt) && !(yonetimde() && (S.huk.ort.includes(p) || p === S.huk.bas)));
+  const b = ben(), L = S.sira.filter(p => p !== S.ben && p !== 'DIGER' && !(S.P[p].sm > S.tur) && S.oyN[p] >= 4 && !(b.itt && S.P[p].itt === b.itt) && !(yonetimde() && (S.huk.ort.includes(p) || p === S.huk.bas)));
   const a = L.map(p => [p, S.oyN[p] * (uzak(S.P[p].ide, b.ide) < 2 ? 1.4 : 1) * (.5 + rnd())]).sort((x, y) => y[1] - x[1]); return a[0]?.[0];
 }
 function rakipHamle() { // tur sonunda: etkisi hemen işler, kartı bir sonraki turun başında gelir
@@ -73,13 +73,22 @@ function kurmay() { // bu tur neyin önemli olduğunu söyler, tek dokunuşla g�
   if (k.kasa < 15 && k.ap > 0) a(k.kasa < 0 ? 'Kasa ekside. Her tur sermaye ve teşkilat kaybediyorsun.' : 'Kasa boşalıyor.', 'Bağış topla', 'bagis');
   if (S.faz === 'kampanya' && S.huk.sis !== 'parlamenter' && !ben().aday) a('Cumhurbaşkanı adayın hâlâ belli değil.', 'Aday seç', 'aday');
   if (S.faz === 'yerel' && S.yerel) { const n = S.yerel.kritik.filter(i => !S.yerel.yapilan[i].sec).length; if (n) a(`${n} kritik ilde belediye adayın seçilmedi.`, 'Adayları seç', 'sek:belediye'); }
+  const c = S.ic, dd = delegeDurum(); if (S.krz && S.krz.cvp !== S.tur) a(`${KRIZ[S.krz.id].ad} sürüyor, şiddeti ${Math.round(S.krz.sid)}.`, 'Kriz masası', 'kriz');
+  if (S.faz === 'hazirlik' && !S.sayac.genel && !S.ilkKur && k.ap > 0) a(`Aralık kurultayına gidiyorsun. ${dd[0]} delege seninle, 626 gerekiyor.`, 'Delege topla', 'delege');
+  else if (S.faz === 'donem' && k.ap > 0 && !ben().emanet && (c.imza > 130 || (S.kurultayT && S.kurultayT - S.t < 150 && dd[0] < 760))) a(c.imza > 130 ? `${c.R[0].ad} ${Math.round(c.imza)} imza topladı. ${IMZA} olunca kurultay kurulur.` : `Kurultay yakın, delege desteğin ${dd[0]}.`, 'Delege masası', 'delege');
+  if (S.faz === 'kampanya' && k.ap > 0 && k.ss >= 6 && !(S.uyari.duello > S.tur)) a('Rakip liderlerden birini canlı yayına çağırabilirsin.', 'Düelloya çağır', 'duello');
+  if (S.faz === 'donem' && iktidarda() && S.sayac.genel) {
+    if (hukMv() < 301 && k.ap > 0) a(`Meclis’te ${hukMv()} koltuğun var, 301 gerekiyor.`, 'Koalisyon kur', 'ortakara'); else if (S.huk.ort.length && S.huk.guven < 36 && !(S.uyari.kkr > S.tur)) a(`Ortağın soğudu, güven ${Math.round(S.huk.guven)}/100.`, 'Kurulu topla', 'koalt');
+    if (S.eko.rez < 70) a(`Rezerv ${Math.round(S.eko.rez)} milyar dolara indi. Kur savunması zorlaşıyor.`, 'Ekonomi masası', 'eko'); else if (S.eko.dep > 32) a(`Lira yılda %${Math.round(S.eko.dep)} değer kaybediyor.`, 'Ekonomi masası', 'eko'); else if (S.nf.evl < 490) a(`Evlenen çift ${Math.round(S.nf.evl)} bine düştü. Aile paketine bak.`, 'Ekonomi masası', 'ekoa');
+    if (k.ap > 0 && !(S.uyari.kab > S.tur)) a('Üç bakan dosya hazırladı, kararını bekliyor.', 'Kabineyi topla', 'kabine'); if (k.ap > 0 && k.ss >= 14 && !megaAktif().length) a('Yürüyen büyük projen yok.', 'Proje seç', 'mega');
+  }
   if (S.faz === 'donem' && iktidarda()) {
     const n = Object.keys(BAKANLIK).filter(x => !S.huk.bak[x]).length; if (n) a(`${n} bakanlık koltuğu boş duruyor.`, 'Kabineyi kur', 'sek:hukumet');
-    if (S.eko.enf > 25 && S.huk.fp < 3) a(`Enflasyon ${yz(S.eko.enf)}. Faiz politikan gevşek kalıyor.`, 'Bütçeye bak', 'sek:hukumet');
+    if (S.eko.enf > 25 && S.huk.fp < 3) a(`Enflasyon ${yz(S.eko.enf)}. Faiz politikan gevşek kalıyor.`, 'Ekonomi masası', 'eko');
     if (k.ss > 45 && k.ap > 0) a('Siyasi sermayen birikti, Meclis’te kullan.', 'Yasa çıkar', 'sek:meclis');
   } else if (S.faz === 'donem' && !yonetimde() && Object.keys(S.golge || {}).length < 6) a('Gölge kabinen eksik. Dolu kadro her ay oy getirir.', 'Kadroyu kur', 'sek:hukumet');
   const h = Object.entries(S.hiz).sort((x, y) => x[1] - y[1])[0]; if (h[1] < 38) a(`${HIZIPLER[h[0]].ad} küskün. Kurultay riski büyüyor.`, 'Partiye bak', 'sek:parti');
   if (mrkUcuz() + 40 < k.kasa && S.mrkT !== S.tur) a(`Kasada ${Math.round(k.kasa)} mn duruyor. Genel merkeze yatır.`, 'Birimleri gör', 'gmer');
   if ((kamp || S.faz === 'yerel') && k.ap > 0 && k.kasa >= 10) { const y = ILLER.map((d, i) => { const r = Math.max(...S.sira.filter(p => p !== S.ben && p !== 'DIGER').map(p => S.oyI[i][p])); return [i, S.oyI[i][S.ben] - r, d.mv]; }).filter(([i, f]) => Math.abs(f) < 4 && S.tur - S.il[i].son > 4).sort((x, z) => Math.min(z[2], 25) * .15 - Math.abs(z[1]) - Math.min(x[2], 25) * .15 + Math.abs(x[1]))[0]; if (y) a(`${ek(ILLER[y[0]].ad, 'de')} ${Math.abs(y[1]) < .1 ? 'yarış başa baş' : y[1] > 0 ? `${f1(y[1])} puan öndesin` : `${f1(-y[1])} puan geridesin`}.`, 'Kürsüyü kur', 'mitingil:' + y[0]); }
-  return L.length ? `<section class="kmy"><h3>Kurmay notu</h3>${L.slice(0, 2).map(([m, t, d]) => `<button data-a="${d}"><span>${m}</span><b>${t}</b></button>`).join('')}</section>` : '';
+  return L.length ? `<section class="kmy"><h3>Kurmay notu</h3>${L.slice(0, 3).map(([m, t, d]) => `<button data-a="${d}"><span>${m}</span><b>${t}</b></button>`).join('')}</section>` : '';
 }
